@@ -81,6 +81,7 @@ function Import-PlaytestLauncher([string]$TempDirectory) {
         if ($PSVersionTable.PSEdition -eq 'Desktop') {
             $compiler = [CodeDom.Compiler.CompilerParameters]::new()
             $compiler.GenerateInMemory = $true
+            $compiler.ReferencedAssemblies.AddRange([string[]]@('System.dll','System.Core.dll'))
             $compiler.TempFiles = [CodeDom.Compiler.TempFileCollection]::new($TempDirectory, $false)
             try { Add-Type -LiteralPath $source -CompilerParameters $compiler }
             finally { $compiler.TempFiles.Dispose() }

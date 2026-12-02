@@ -43,6 +43,11 @@ try {
     Check (@([IO.Directory]::GetFileSystemEntries("$run/auto-clean")).Count -eq 0) 'Failed run left temporary files'
     Write-Output 'PASS exit code 23, failure diagnostics and automatic cleanup'
 
+    # where.exe with no search pattern returns 2. Exercise the real 5.1 -File entry point without a profile.
+    & $powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $tool -FilePath "$env:SystemRoot/System32/where.exe" -OutputRoot "$run/cli" | Out-Null
+    Check ($LASTEXITCODE -eq 2) 'Standalone Windows PowerShell did not propagate the native exit code'
+    Write-Output 'PASS Windows PowerShell 5.1 CLI without a profile'
+
     $cwd = [IO.Directory]::CreateDirectory("$run/working directory").FullName
     $hostTemp = $env:TEMP
     $pending = [PowerShell]::Create()
