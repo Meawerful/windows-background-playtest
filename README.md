@@ -4,6 +4,8 @@
 
 支持 Windows 10/11、Windows PowerShell 5.1 和 PowerShell 7。通用入口使用系统 .NET 运行时编译随仓库提供的 C# 启动器。Godot 适配器另外需要 Godot 4 的编辑器可执行文件。
 
+已在 Windows 11 上使用 Windows PowerShell 5.1、PowerShell 7.6 和 Godot 4.7.2 验证无头运行和 OpenGL 兼容渲染。
+
 ## 运行 Windows 测试程序
 
 克隆仓库后，在仓库根目录执行下面的 PowerShell 示例。
@@ -38,7 +40,7 @@ Get-Content -LiteralPath (Join-Path $run.RunDirectory 'stdout.log')
 .\Invoke-GodotPlaytest.ps1 -Project .\examples\godot -Script res://pointer_test.gd -Render -Expect 'POINTER_CHECK passed' -KeepArtifacts
 ```
 
-适配器在本轮副本中导入工程，为 `user://` 指定独立目录，使用 Dummy 音频。默认采用 headless。可用 `-Scene` 选择场景，`-Frames` 控制启动探针的等待帧数。`-Script` 接受可由 Godot `--script` 启动并自行退出的用例，`-GameArgs` 将参数放在引擎的 `--` 之后。脚本可以从 `GODOT_PLAYTEST_ARTIFACTS` 获取证据目录。较大的工程可用 `-Exclude` 传入要跳过的项目相对路径。
+适配器在本轮副本中导入工程，为 `user://` 指定独立目录，使用 Dummy 音频。默认采用 headless。`-Frames` 从场景载入后开始计数。默认启动允许游戏从启动页跳转，报告记录采样时的活动场景。显式指定 `-Scene` 时，活动场景必须与所选场景一致。`-Script` 接受可由 Godot `--script` 启动并自行退出的用例，`-GameArgs` 将参数放在引擎的 `--` 之后。脚本可以从 `GODOT_PLAYTEST_ARTIFACTS` 获取证据目录。较大的工程可用 `-Exclude` 传入要跳过的项目相对路径。
 
 保留结果时打开终端打印的 `summary.md`。其中有引擎日志、截图和复跑命令，`summary.json` 还包含源码指纹、子进程 PID 和隔离检查结果。启动探针会核对实际场景，自定义测试可用 `-Expect` 指定完成条件。
 
@@ -56,3 +58,7 @@ Get-Content -LiteralPath (Join-Path $run.RunDirectory 'stdout.log')
 ```
 
 第一条命令读取测试进程和子进程的实际窗口站、桌面及光标写权限，检查参数、输出和退出码，也验证同一 PowerShell 进程内并行运行时的目录隔离，以及正常退出和超时后的子进程清理。指定引擎时还会验证独立存档、场景启动、视口点击、640×360 截图和失败断言。验证过程中只向 Godot 视口发送鼠标事件。
+
+## 许可证
+
+[MIT License](LICENSE)

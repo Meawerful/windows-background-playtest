@@ -81,15 +81,19 @@ try {
     if ($GodotPath) {
         $source = Join-Path $run 'source fixture'
         Copy-Item -LiteralPath "$base/examples/godot" -Destination $source -Recurse
+        Copy-Item -LiteralPath "$PSScriptRoot/redirect.tscn" -Destination $source
+        $vendor = [IO.Directory]::CreateDirectory("$source/cache/vendor")
+        [IO.File]::WriteAllText((Join-Path $vendor.FullName 'unused.txt'), 'excluded input')
         $original = [IO.File]::ReadAllText("$source/project.godot")
         $adapter = Join-Path $base 'Invoke-GodotPlaytest.ps1'
-        & $adapter -Project $source -GodotPath $GodotPath -OutputRoot "$run/headless" -KeepArtifacts
+        & $adapter -Project $source -GodotPath $GodotPath -Frames 1 -Exclude '.\cache\vendor\' -OutputRoot "$run/headless" -KeepArtifacts
         $headless = Get-GodotReport "$run/headless"
         Check ($headless.status -eq 'startup verified' -and $headless.probe.scene -eq 'res://main.tscn' -and
             $headless.probe.display -eq 'headless' -and $headless.game.CursorWriteDenied) 'Headless startup check failed'
 
-        & $adapter -Project $source -Script 'res://pointer_test.gd' -GodotPath $GodotPath -Render -Expect '(?m)^POINTER_CHECK passed\r?$' -OutputRoot "$run/render" -KeepArtifacts
+        & $adapter -Project $source -Script 'res://pointer_test.gd' -GodotPath $GodotPath -Render -Expect '(?m)^POINTER_CHECK passed\r?$' -Exclude 'cache/vendor' -OutputRoot "$run/render" -KeepArtifacts
         $render = Get-GodotReport "$run/render"
+        Check ($render.sourceHash -eq $headless.sourceHash) 'Equivalent Windows and slash exclusion paths produced different snapshots'
         Check ($render.status -eq 'assertion matched' -and $render.game.CursorWriteDenied) 'Viewport input assertion failed'
         $png = [IO.File]::ReadAllBytes((Join-Path $render.artifacts 'pointer.png'))
         Check ([BitConverter]::ToString($png,0,8) -eq '89-50-4E-47-0D-0A-1A-0A') 'Expected a PNG file'
@@ -99,10 +103,16 @@ try {
         Write-Output 'PASS Godot headless startup, isolated save directory, viewport hover/click/exit and 640x360 capture'
 
         $rejected = $false
-        try { & $adapter -Project $source -GodotPath $GodotPath -Expect 'MISSING_PLAYTEST_MARKER' -OutputRoot "$run/unmatched" }
+        try { & $adapter -Project $source -GodotPath $GodotPath -Expect 'MISSING_PLAYTEST_MARKER' -OutputRoot "$run/unmatched" | Out-Null }
         catch { $rejected = $_.Exception.Message.Contains('Completion assertion not found') }
         Check ($rejected -and @([IO.Directory]::GetFileSystemEntries("$run/unmatched")).Count -eq 0) 'Missing assertion was not reported and cleaned'
         Write-Output 'PASS missing Godot completion marker and cleanup'
+
+        $rejected = $false
+        try { & $adapter -Project $source -GodotPath $GodotPath -Scene 'res://redirect.tscn' -OutputRoot "$run/redirect" | Out-Null }
+        catch { $rejected = $_.Exception.Message.Contains('Expected scene res://redirect.tscn, observed res://main.tscn') }
+        Check ($rejected) 'An explicit scene check passed after the project switched scenes'
+        Write-Output 'PASS explicit scene identity after a redirect'
     }
 } finally {
     if ($KeepArtifacts) { Write-Output "Test artifacts: $run" }

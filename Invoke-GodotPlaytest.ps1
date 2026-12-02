@@ -39,6 +39,11 @@ function Use-Resource($value) {
 }
 if ($Script) { $Script = Use-Resource $Script }
 if ($Scene) { $Scene = Use-Resource $Scene }
+$excludedPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+foreach ($entry in $Exclude) {
+    $relative = $entry.Replace('/','\').TrimEnd('\') -replace '^(\.\\)+',''
+    [void]$excludedPaths.Add($relative)
+}
 $output = Resolve-PlaytestOutputRoot $OutputRoot
 if ($output.TrimEnd('\') -eq $root -or $output.StartsWith($root + '\',[StringComparison]::OrdinalIgnoreCase)) {
     throw 'Choose an output root outside the source project.'
@@ -62,7 +67,7 @@ function Get-Inputs($base, [switch]$Source) {
             $rel = $path.Substring($base.Length+1)
             $name = [IO.Path]::GetFileName($rel)
             if ($name -in @('.git','.godot','.hg','.svn','__pycache__','.env') -or $name -like '*.dpapi') { continue }
-            if ($Source -and $Exclude -contains $rel.Replace('\','/')) { continue }
+            if ($Source -and $excludedPaths.Contains($rel)) { continue }
             $flags = [IO.File]::GetAttributes($path)
             if ($flags -band [IO.FileAttributes]::ReparsePoint) { throw "Linked input needs a project adapter or -Exclude '$rel'." }
             if ($flags -band [IO.FileAttributes]::Directory) {
@@ -162,6 +167,7 @@ try {
         $m = [regex]::Match($log,'(?m)^GODOT_PLAYTEST_READY (.+)$')
         if (!$m.Success) { throw 'Startup ended before the scene probe completed.' }
         $report.probe = ConvertFrom-Json $m.Groups[1].Value
+        if ($Scene -and $report.probe.scene -ne $Scene) { throw "Expected scene $Scene, observed $($report.probe.scene)." }
         $actualUser = [IO.Path]::GetFullPath($report.probe.user_dir).TrimEnd('\')
         if ($actualUser -ne [IO.Path]::GetFullPath((Join-Path $run 'profile/game_user'))) { throw "Unexpected user directory: $actualUser" }
         if ($Render -and (![IO.File]::Exists("$art/viewport.png") -or !$report.probe.width)) { throw 'Missing viewport evidence.' }
